@@ -2447,24 +2447,18 @@ class GCMCSampler:
         # Add the waters to the system.
         bss_system += waters
 
-        # Search for the water oxygen atoms and their residues.
-        water_indices = []
-        water_residues = []
-        for atom in bss_system.search(
-            "(water and not property is_perturbable) and element O"
-        ).atoms():
-            water_indices.append(bss_system.getIndex(atom))
-            water_residues.append(
-                bss_system.getIndex(
-                    _BSS._SireWrappers.Residue(atom._sire_object.residue())
-                )
-            )
+        # Convert back to a Sire system. The search must be done with Sire, since
+        # a BioSimSpace search doesn't exclude perturbable waters.
+        system = _sr.system.System(bss_system._sire_object)
 
-        return (
-            _sr.system.System(bss_system._sire_object),
-            _np.array(water_indices),
-            _np.array(water_residues),
-        )
+        # Search for the water oxygen atoms and their residues.
+        oxygens = system[
+            "(water and not property is_perturbable) and element O"
+        ].atoms()
+        water_indices = _np.array(system.atoms().find(oxygens))
+        water_residues = _np.array(system.residues().find(oxygens.residues()))
+
+        return system, water_indices, water_residues
 
     def _precompute_lambdas(
         self, lambda_values: list[float], rest2_scales: list[float]
